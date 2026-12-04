@@ -7,6 +7,8 @@ import openpyxl
 MONTHLY = 10000
 START_YEAR = 2015          # 2015년 1월부터 회비 시작
 SKIP_YEARS = {2020}        # 2020년 회비는 반환(면제)
+# 통장에 다른 이름으로 찍힌 회비 입금 → 회원 이름으로 합산 (원래 이름은 메모에 남김)
+ALIASES = {"오현민(김굽는청년)": "오현민"}
 
 src = sys.argv[1]
 tmp = os.path.join(tempfile.gettempdir(), "_dues_copy.xlsx")
@@ -32,6 +34,11 @@ for r in ws.iter_rows(min_row=2, max_col=8, values_only=True):
     dt, year, kind, amt, bal, ch, name, memo = r
     if not dt or amt is None:
         continue
+    name = (name or "").strip()
+    memo = (memo or "").strip() if isinstance(memo, str) else ""
+    if kind == "입금" and name in ALIASES:
+        memo = (memo + " " if memo else "") + f"(통장 표기: {name})"
+        name = ALIASES[name]
     tx.append({
         "d": str(dt).strip(),
         "y": int(year),
@@ -39,8 +46,8 @@ for r in ws.iter_rows(min_row=2, max_col=8, values_only=True):
         "a": int(amt),
         "b": int(bal) if bal is not None else None,
         "c": str(ch) if ch not in (None, 32) else "",
-        "n": (name or "").strip(),
-        "m": (memo or "").strip() if isinstance(memo, str) else "",
+        "n": name,
+        "m": memo,
     })
 
 out = {
