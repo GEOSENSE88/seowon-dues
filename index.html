@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>서원고 모임 회비 장부</title>
+<meta name="description" content="서원고 동창 모임 회비 납부 현황과 지출 내역">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#16181d; --sub:#5b6270; --mute:#8b919c; --line:#e6e8ec;
+    --accent:#2f5bd3; --accent-soft:#e8eefc;
+    --ok:#1f8a5b; --ok-soft:#e3f4ec; --warn:#b7791f; --warn-soft:#fbf1df; --bad:#c2410c; --bad-soft:#fde9df;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:15px;line-height:1.55;word-break:keep-all;overflow-wrap:break-word}
+  .num{font-variant-numeric:tabular-nums}
+  header{background:linear-gradient(135deg,#1d2b55,#2f5bd3);color:#fff;padding:28px 20px 64px}
+  header .wrap{max-width:1080px;margin:0 auto}
+  header h1{margin:0;font-size:26px;letter-spacing:-.02em;font-weight:800}
+  header p{margin:6px 0 0;opacity:.8;font-size:14px}
+  main{max-width:1080px;margin:-44px auto 0;padding:0 16px 48px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .kpi{background:var(--card);border-radius:var(--radius);padding:16px 18px;box-shadow:0 1px 2px rgba(16,24,40,.06),0 4px 12px rgba(16,24,40,.04)}
+  .kpi .lb{font-size:13px;color:var(--sub)}
+  .kpi .v{font-size:24px;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+  .kpi .s{font-size:12.5px;color:var(--mute);margin-top:2px}
+  section{background:var(--card);border-radius:var(--radius);padding:20px;margin-top:16px;box-shadow:0 1px 2px rgba(16,24,40,.06)}
+  section h2{margin:0 0 4px;font-size:18px;letter-spacing:-.01em}
+  .desc{margin:0 0 14px;color:var(--sub);font-size:13.5px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:22px 0 0}
+  .tabs button{border:0;background:#e9ecf1;color:var(--sub);padding:9px 16px;border-radius:999px;font:inherit;font-weight:600;cursor:pointer}
+  .tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+  .panel[hidden]{display:none}
+
+  /* 회원 카드 */
+  .members{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+  .m{border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;background:#fff;text-align:left;font:inherit;color:inherit;transition:border-color .15s, box-shadow .15s}
+  .m:hover{border-color:#c9cfd9;box-shadow:0 2px 8px rgba(16,24,40,.06)}
+  .m:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .m .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .m .name{font-weight:700;font-size:16px}
+  .badge{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .b-ok{background:var(--ok-soft);color:var(--ok)} .b-pre{background:var(--accent-soft);color:var(--accent)}
+  .b-wait{background:#eef0f3;color:var(--sub)} .b-warn{background:var(--warn-soft);color:var(--warn)} .b-bad{background:var(--bad-soft);color:var(--bad)}
+  .bar{height:6px;background:#eef0f3;border-radius:99px;margin:10px 0 8px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px;background:var(--ok)}
+  .m .meta{display:flex;justify-content:space-between;font-size:13px;color:var(--sub)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--sub);margin-top:12px}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+
+  /* 표 */
+  .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;width:100%;font-size:13.5px}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th{background:#f8f9fb;color:var(--sub);font-weight:600;position:sticky;top:0}
+  th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:inherit}
+  tbody tr{background:#fff} tbody tr:last-child td{border-bottom:0}
+  td.full{background:var(--ok-soft);color:var(--ok)} td.part{background:var(--warn-soft);color:var(--warn)}
+  td.zero{background:var(--bad-soft);color:var(--bad)} td.over{background:var(--accent-soft);color:var(--accent)} td.skip{color:var(--mute);background:#f6f7f9}
+  tfoot td{font-weight:700;background:#f8f9fb}
+
+  /* 지출 */
+  .exp-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+  .exp-sum div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .exp-sum b{display:block;font-size:17px}
+  .exp-sum small{color:var(--sub)}
+  .events{list-style:none;margin:0;padding:0}
+  .events li{border-bottom:1px solid var(--line)}
+  .events li:last-child{border-bottom:0}
+  .ev{display:flex;gap:10px;align-items:center;padding:11px 2px;width:100%;background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+  .ev .dt{color:var(--mute);font-size:13px;min-width:78px}
+  .ev .t{flex:1}
+  .ev .amt{font-weight:700}
+  .tag{font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:6px;margin-right:6px}
+  .t-meet{background:#efe9fb;color:#6b3fc7} .t-cer{background:#fdeaf1;color:#b4235a} .t-ref{background:#e8eefc;color:#2f5bd3} .t-etc{background:#eef0f3;color:#5b6270}
+  .ev-detail{margin:0 0 10px 88px;font-size:13px;color:var(--sub)}
+  .ev-detail div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+  .ev-detail[hidden]{display:none}
+
+  /* 거래내역 */
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .filters input,.filters select{font:inherit;padding:8px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;min-width:0}
+  .filters input{flex:1 1 180px}
+  .plus{color:var(--ok)} .minus{color:var(--bad)}
+  .more{display:block;margin:12px auto 0;border:1px solid var(--line);background:#fff;padding:8px 18px;border-radius:8px;font:inherit;cursor:pointer}
+
+  /* 차트 */
+  .chart{width:100%;height:auto;display:block}
+  .chart text{font-family:inherit;font-size:11px;fill:var(--mute)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+  /* 모달 */
+  dialog{border:0;border-radius:16px;padding:0;width:min(520px,94vw);max-height:86vh;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  dialog::backdrop{background:rgba(15,20,30,.45)}
+  .dlg-h{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:#fff}
+  .dlg-h h3{margin:0;font-size:18px}
+  .dlg-b{padding:16px 20px 20px;overflow:auto}
+  .x{border:0;background:#eef0f3;width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer}
+  .dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;margin-bottom:14px}
+  .dl dt{color:var(--sub)} .dl dd{margin:0;text-align:right;font-weight:600}
+  footer{text-align:center;color:var(--mute);font-size:12.5px;margin-top:24px}
+
+  @media (max-width:760px){
+    .kpis{grid-template-columns:1fr 1fr}
+    .kpi .v{font-size:20px}
+    .grid2{grid-template-columns:1fr}
+    header{padding:22px 18px 60px} header h1{font-size:22px}
+    section{padding:16px}
+    .ev-detail{margin-left:0}
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>서원고 모임 회비 장부</h1>
+  <p id="asof">불러오는 중…</p>
+</div></header>
+
+<main>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="p-members">회원별 납부</button>
+    <button role="tab" aria-selected="false" data-tab="p-years">연도별 표</button>
+    <button role="tab" aria-selected="false" data-tab="p-spend">지출 내역</button>
+    <button role="tab" aria-selected="false" data-tab="p-tx">통장 거래내역</button>
+  </div>
+
+  <div class="panel" id="p-members">
+    <section>
+      <h2>회원별 납부 현황</h2>
+      <p class="desc" id="memberDesc"></p>
+      <div class="members" id="members"></div>
+      <div class="legend">
+        <span style="--c:var(--ok)">완납</span>
+        <span style="--c:var(--accent)">미리 냄(선납)</span>
+        <span style="--c:#c5cad3">이번 달 것만 남음</span>
+        <span style="--c:var(--warn)">2~6개월 밀림</span>
+        <span style="--c:var(--bad)">7개월 이상 밀림</span>
+      </div>
+    </section>
+    <div class="grid2">
+      <section>
+        <h2>모임 자산 추이</h2>
+        <p class="desc">통장 잔액 + 세이프박스로 옮긴 돈</p>
+        <div id="chartAsset"></div>
+      </section>
+      <section>
+        <h2>연도별 들어온 돈 · 나간 돈</h2>
+        <p class="desc">회비·이자 입금과 지출(세이프박스 이동 제외)</p>
+        <div id="chartYear"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="panel" id="p-years" hidden>
+    <section>
+      <h2>연도별 납부액</h2>
+      <p class="desc">한 해 기준 120,000원(월 1만 원). 2018년 칸은 2015~2018년 4년치(480,000원)를 모은 금액이고, 2020년은 회비를 돌려줘서 면제입니다.</p>
+      <div class="tbl-wrap"><table id="yearTbl"></table></div>
+      <div class="legend">
+        <span style="--c:var(--ok-soft)">기준액 납부</span>
+        <span style="--c:var(--accent-soft)">기준보다 많이 냄</span>
+        <span style="--c:var(--warn-soft)">일부 납부</span>
+        <span style="--c:var(--bad-soft)">미납</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="panel" id="p-spend" hidden>
+    <section>
+      <h2>지출 내역</h2>
+      <p class="desc">모임과 경조사에 쓴 돈입니다. 항목을 누르면 세부 내역이 나옵니다.</p>
+      <div class="exp-sum" id="expSum"></div>
+      <ul class="events" id="events"></ul>
+    </section>
+  </div>
+
+  <div class="panel" id="p-tx" hidden>
+    <section>
+      <h2>통장 거래내역</h2>
+      <p class="desc" id="txDesc"></p>
+      <div class="filters">
+        <input id="q" type="search" placeholder="이름·내용 검색 (예: 이성훈, 모임)">
+        <select id="fy"><option value="">전체 연도</option></select>
+        <select id="fk"><option value="">입금+출금</option><option>입금</option><option>출금</option></select>
+      </div>
+      <div class="tbl-wrap"><table id="txTbl"></table></div>
+      <button class="more" id="more" hidden>더 보기</button>
+    </section>
+  </div>
+
+  <footer id="foot"></footer>
+</main>
+
+<dialog id="dlg">
+  <div class="dlg-h"><h3 id="dlgT"></h3><button class="x" aria-label="닫기" onclick="dlg.close()">×</button></div>
+  <div class="dlg-b" id="dlgB"></div>
+</dialog>
+
+<script>
+const won = n => (n < 0 ? "-" : "") + Math.abs(Math.round(n)).toLocaleString("ko-KR") + "원";
+const man = n => {
+  const a = Math.abs(n);
+  if (a >= 1e4) return (n < 0 ? "-" : "") + (a / 1e4).toLocaleString("ko-KR", {maximumFractionDigits: a >= 1e6 ? 0 : 1}) + "만";
+  return n.toLocaleString("ko-KR");
+};
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k === "style") e.style.cssText = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k instanceof Node ? k : document.createTextNode(k));
+  return e;
+};
+const parseD = s => { const [d] = s.split(" "); const [y, m, dd] = d.split(".").map(Number); return new Date(y, m - 1, dd); };
+const fmtD = s => s.split(" ")[0];
+
+// 경조사·모임 분류
+const CER = /화환|조화|돌반지|화분|부상|조의|결혼/;
+function category(t) {
+  const s = t.n + " " + t.m;
+  if (t.n === "세이프박스") return "safe";
+  if (/반환/.test(s)) return "ref";
+  if (/착오/.test(s)) return "err";
+  if (CER.test(s) && !/모임/.test(s)) return "cer";
+  return "meet";
+}
+
+fetch("data.json", {cache: "no-cache"}).then(r => r.json()).then(render).catch(e => {
+  document.getElementById("asof").textContent = "데이터를 불러오지 못했습니다.";
+  console.error(e);
+});
+
+function render(D) {
+  const {members, tx, monthly, startYear, skipYears} = D;
+  const skip = new Set(skipYears);
+  const lastYear = Math.max(...tx.map(t => t.y));
+
+  // 오늘 기준 내야 할 개월 수
+  const now = new Date();
+  let dueMonths = 0;
+  for (let y = startYear; y <= now.getFullYear(); y++) {
+    if (skip.has(y)) continue;
+    dueMonths += y < now.getFullYear() ? 12 : now.getMonth() + 1;
+  }
+  const due = dueMonths * monthly;
+  // n번째 개월 → 몇 년 몇 월분인지 (면제 연도 건너뜀)
+  const monthLabel = n => {
+    if (n <= 0) return "없음";
+    let y = startYear;
+    while (true) { if (!skip.has(y)) { if (n <= 12) return `${y}년 ${n}월분`; n -= 12; } y++; }
+  };
+
+  const paid = Object.fromEntries(members.map(m => [m, 0]));
+  const byYear = Object.fromEntries(members.map(m => [m, {}]));
+  for (const t of tx) if (t.n in paid) {
+    paid[t.n] += t.a;
+    byYear[t.n][t.y] = (byYear[t.n][t.y] || 0) + t.a;
+  }
+
+  // 자산
+  const bal = tx.at(-1).b;
+  let safe = 0;
+  const assetSeries = [];
+  for (const t of tx) {
+    if (t.n === "세이프박스") safe -= t.a;
+    assetSeries.push([parseD(t.d), t.b + safe]);
+  }
+  const income = tx.filter(t => t.k === "입금" && t.n !== "세이프박스").reduce((s, t) => s + t.a, 0);
+  const spend = tx.filter(t => t.k === "출금" && t.n !== "세이프박스" && !/반환/.test(t.m)).reduce((s, t) => s - t.a, 0);
+  const statuses = members.map(m => paid[m] - due);
+  const okCount = statuses.filter(d => d >= -monthly).length; // 이번 달 것만 남은 사람은 밀린 것으로 보지 않음
+
+  document.getElementById("asof").textContent =
+    `통장 마지막 거래 ${fmtD(D.lastTx)} 기준 · 회비 매달 ${won(monthly)}`;
+
+  const kpis = [
+    ["모임 자산", won(bal + safe), `통장 ${won(bal)} + 세이프박스 ${won(safe)}`],
+    ["밀린 회비 없음", `${okCount} / ${members.length}명`, `지난달분까지 다 낸 사람 · 1인 기준액 ${won(due)}`],
+    ["2018.12 이후 들어온 돈", won(income), "회비·이자·캐시백 등"],
+    ["2018.12 이후 쓴 돈", won(spend), "모임·경조사 등 (회비 반환 제외)"],
+  ];
+  document.getElementById("kpis").replaceChildren(...kpis.map(([a, b, c]) =>
+    el("div", {class: "kpi"}, el("div", {class: "lb"}, a), el("div", {class: "v num"}, b), el("div", {class: "s"}, c))));
+
+  // 회원 카드
+  document.getElementById("memberDesc").textContent =
+    `2015년 1월부터 ${now.getFullYear()}년 ${now.getMonth() + 1}월까지 1인당 ${won(due)}을 내야 합니다 (2020년 면제). 이름을 누르면 입금 기록이 나옵니다.`;
+  document.getElementById("members").replaceChildren(...members.map(m => {
+    const diff = paid[m] - due, mo = Math.round(Math.abs(diff) / monthly);
+    let cls, txt;
+    if (diff === 0) { cls = "b-ok"; txt = "완납"; }
+    else if (diff > 0) { cls = "b-pre"; txt = `${mo}개월 선납`; }
+    else if (mo === 1) { cls = "b-wait"; txt = "이번 달 낼 차례"; }
+    else if (mo <= 6) { cls = "b-warn"; txt = `${mo}개월 밀림`; }
+    else { cls = "b-bad"; txt = `${mo}개월 밀림`; }
+    const pct = Math.min(100, paid[m] / due * 100);
+    const color = diff >= 0 ? (diff > 0 ? "var(--accent)" : "var(--ok)") : mo === 1 ? "var(--ok)" : (mo <= 6 ? "var(--warn)" : "var(--bad)");
+    return el("button", {class: "m", onclick: () => showMember(m)},
+      el("div", {class: "top"}, el("span", {class: "name"}, m), el("span", {class: "badge " + cls}, txt)),
+      el("div", {class: "bar"}, el("i", {style: `width:${pct}%;background:${color}`})),
+      el("div", {class: "meta num"},
+        el("span", {}, `${monthLabel(Math.floor(paid[m] / monthly))}까지`),
+        el("span", {}, diff < 0 ? `${won(-diff)} 미납` : won(paid[m]))));
+  }));
+
+  function showMember(m) {
+    const diff = paid[m] - due;
+    const rows = tx.filter(t => t.n === m).reverse();
+    document.getElementById("dlgT").textContent = m;
+    const body = document.getElementById("dlgB");
+    body.replaceChildren(
+      el("dl", {class: "dl num"},
+        el("dt", {}, "낸 돈 합계"), el("dd", {}, won(paid[m])),
+        el("dt", {}, "지금까지 낼 돈"), el("dd", {}, won(due)),
+        el("dt", {}, diff < 0 ? "미납" : diff > 0 ? "선납" : "상태"),
+        el("dd", {style: `color:${diff < 0 ? "var(--bad)" : diff > 0 ? "var(--accent)" : "var(--ok)"}`},
+          diff === 0 ? "완납" : won(Math.abs(diff))),
+        el("dt", {}, "납부한 기간"), el("dd", {}, `${monthLabel(Math.floor(paid[m] / monthly))}까지`)),
+      el("div", {class: "tbl-wrap"}, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", {}, "날짜"), el("th", {}, "금액"), el("th", {}, "비고"))),
+        el("tbody", {}, rows.map(t => el("tr", {},
+          el("td", {class: "num"}, fmtD(t.d)),
+          el("td", {class: "num " + (t.a < 0 ? "minus" : "")}, won(t.a)),
+          el("td", {}, t.m || "")))))),
+      el("p", {class: "desc", style: "margin-top:10px"}, "2018년 12월 17일 기록은 그 이전(2015~2018년)에 낸 회비를 통장으로 옮겨 정리한 것입니다."));
+    dlg.showModal();
+  }
+
+  // 연도별 표
+  const years = []; for (let y = 2018; y <= lastYear; y++) years.push(y);
+  const yt = document.getElementById("yearTbl");
+  const totals = {};
+  yt.replaceChildren(
+    el("thead", {}, el("tr", {}, el("th", {}, "이름"), years.map(y => el("th", {}, y === 2018 ? "~2018" : String(y))), el("th", {}, "합계"))),
+    el("tbody", {}, members.map(m => el("tr", {},
+      el("td", {}, m),
+      years.map(y => {
+        const v = byYear[m][y] || 0; totals[y] = (totals[y] || 0) + v;
+        // 올해는 이번 달까지를 기준으로 본다
+        const need = y === 2018 ? (2018 - startYear + 1) * 12 * monthly
+          : y === now.getFullYear() ? (now.getMonth() + 1) * monthly : 12 * monthly;
+        const cls = skip.has(y) ? "skip" : v === 0 ? "zero" : v < need ? "part" : v > need ? "over" : "full";
+        return el("td", {class: "num " + cls}, v ? man(v) : (skip.has(y) ? "면제" : "0"));
+      }),
+      el("td", {class: "num"}, won(paid[m]))))),
+    el("tfoot", {}, el("tr", {}, el("td", {}, "합계"), years.map(y => el("td", {class: "num"}, man(totals[y] || 0))),
+      el("td", {class: "num"}, won(members.reduce((s, m) => s + paid[m], 0))))));
+
+  // 지출: 모임은 같은 달끼리 묶기
+  const outs = tx.filter(t => t.k === "출금" && t.n !== "세이프박스");
+  const groups = new Map();
+  for (const t of outs) {
+    const c = category(t);
+    let key, title;
+    const s = t.n + " " + t.m;
+    if (c === "meet") {
+      let mm = s.match(/(\d{2})년\s?(\d{1,2})월\s?모임/), y, mo;
+      if (mm) { y = 2000 + +mm[1]; mo = +mm[2]; }
+      else if ((mm = s.match(/(20\d{2})여름모임/))) { y = +mm[1]; mo = 6; }
+      else { const d = parseD(t.d); y = d.getFullYear(); mo = d.getMonth() + 1; }
+      key = `meet-${y}-${mo}`; title = `${y}년 ${mo}월 모임`;
+    } else if (c === "err") {
+      key = `err-${t.y}`; title = `${t.y}년 카카오페이 착오인출`;
+    } else if (c === "ref") {
+      key = `ref-${t.d.slice(0, 10)}`; title = "2020년 회비 반환";
+    } else {
+      key = `cer-${t.d}-${t.n}`; title = t.m && t.m.length > t.n.length ? t.m : t.n;
+    }
+    if (!groups.has(key)) groups.set(key, {c, title, items: [], sort: null});
+    const g = groups.get(key); g.items.push(t);
+    const ym = key.startsWith("meet-") ? key.split("-").slice(1).map(Number) : null;
+    g.sort = ym ? new Date(ym[0], ym[1] - 1, 15) : parseD(t.d);
+  }
+  // 2018.12.17 일괄 기록 날짜 보정(실제 날짜를 제목에서 추정 못 하면 그대로)
+  const evs = [...groups.values()].sort((a, b) => b.sort - a.sort);
+  const catName = {meet: ["모임", "t-meet"], cer: ["경조사", "t-cer"], ref: ["회비 반환", "t-ref"], err: ["착오인출", "t-etc"]};
+  const sumBy = {};
+  for (const g of evs) { g.total = g.items.reduce((s, t) => s - t.a, 0); sumBy[g.c] = (sumBy[g.c] || 0) + g.total; }
+  const meetCount = evs.filter(g => g.c === "meet").length;
+  // 착오인출 반납 입금
+  const errBack = tx.filter(t => t.k === "입금" && /착오/.test(t.n + t.m)).reduce((s, t) => s + t.a, 0);
+  document.getElementById("expSum").replaceChildren(
+    el("div", {}, el("small", {}, `모임 (${meetCount}회)`), el("b", {class: "num"}, won(sumBy.meet || 0))),
+    el("div", {}, el("small", {}, `경조사 (${evs.filter(g => g.c === "cer").length}건)`), el("b", {class: "num"}, won(sumBy.cer || 0))),
+    el("div", {}, el("small", {}, "2020년 회비 반환"), el("b", {class: "num"}, won(sumBy.ref || 0))),
+    el("div", {}, el("small", {}, `착오인출 (반납 ${man(errBack)}원 별도 입금)`), el("b", {class: "num"}, won(sumBy.err || 0))));
+  document.getElementById("events").replaceChildren(...evs.map(g => {
+    const [cn, cc] = catName[g.c];
+    const d = g.sort;
+    const detail = el("div", {class: "ev-detail", hidden: ""}, g.items.map(t =>
+      el("div", {}, el("span", {}, `${fmtD(t.d)} · ${[t.n, t.m].filter(Boolean).join(" / ")}`), el("span", {class: "num"}, won(-t.a)))));
+    return el("li", {},
+      el("button", {class: "ev", onclick: () => detail.toggleAttribute("hidden")},
+        el("span", {class: "dt num"}, `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}`),
+        el("span", {class: "t"}, el("span", {class: "tag " + cc}, cn), g.title, g.items.length > 1 ? ` (${g.items.length}건)` : ""),
+        el("span", {class: "amt num"}, won(g.total))),
+      detail);
+  }));
+
+  // 거래내역
+  document.getElementById("txDesc").textContent = `카카오뱅크 모임통장 기록 ${tx.length}건 (최신순). 2018년 12월 17일 기록은 이전 장부를 옮겨 적은 것입니다.`;
+  const fy = document.getElementById("fy");
+  [...new Set(tx.map(t => t.y))].sort((a, b) => b - a).forEach(y => fy.append(el("option", {value: y}, `${y}년`)));
+  let limit = 60;
+  const drawTx = () => {
+    const q = document.getElementById("q").value.trim(), y = fy.value, k = document.getElementById("fk").value;
+    const rows = tx.filter(t => (!q || (t.n + " " + t.m + " " + t.c).includes(q)) && (!y || t.y == y) && (!k || t.k === k)).reverse();
+    document.getElementById("txTbl").replaceChildren(
+      el("thead", {}, el("tr", {}, el("th", {}, "날짜"), el("th", {style: "text-align:left"}, "내용"), el("th", {}, "금액"), el("th", {}, "잔액"))),
+      el("tbody", {}, rows.slice(0, limit).map(t => el("tr", {},
+        el("td", {class: "num"}, t.d.slice(0, 16)),
+        el("td", {style: "text-align:left;white-space:normal;min-width:140px"}, t.n, t.m ? el("div", {style: "color:var(--mute);font-size:12px"}, t.m) : null),
+        el("td", {class: "num " + (t.a < 0 ? "minus" : "plus")}, (t.a > 0 ? "+" : "") + won(t.a)),
+        el("td", {class: "num", style: "color:var(--sub)"}, t.b != null ? won(t.b) : "")))));
+    const more = document.getElementById("more");
+    more.hidden = rows.length <= limit; more.textContent = `더 보기 (${rows.length - limit}건 남음)`;
+  };
+  ["q", "fy", "fk"].forEach(id => document.getElementById(id).addEventListener("input", () => { limit = 60; drawTx(); }));
+  document.getElementById("more").onclick = () => { limit += 100; drawTx(); };
+  drawTx();
+
+  // 차트
+  drawAsset(assetSeries);
+  const yIn = {}, yOut = {};
+  for (const t of tx) {
+    if (t.n === "세이프박스") continue;
+    if (t.k === "입금") yIn[t.y] = (yIn[t.y] || 0) + t.a;
+    else yOut[t.y] = (yOut[t.y] || 0) - t.a;
+  }
+  drawYear(years, yIn, yOut);
+
+  document.getElementById("foot").textContent = `엑셀 장부에서 자동 생성 · 데이터 갱신 ${D.generated}`;
+}
+
+const NS = "http://www.w3.org/2000/svg";
+const sv = (tag, a = {}, txt) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
+
+function drawAsset(series) {
+  const W = 520, H = 230, L = 44, R = 10, T = 12, B = 26;
+  const x0 = series[0][0], x1 = series.at(-1)[0];
+  const max = Math.ceil(Math.max(...series.map(s => s[1])) / 1e6) * 1e6;
+  const X = d => L + (d - x0) / (x1 - x0) * (W - L - R), Y = v => T + (1 - v / max) * (H - T - B);
+  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": "모임 자산 추이"});
+  for (let v = 0; v <= max; v += max / 4) {
+    svg.append(sv("line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eceef1"}));
+    svg.append(sv("text", {x: L - 6, y: Y(v) + 4, "text-anchor": "end"}, (v / 1e4) + "만"));
+  }
+  for (let y = x0.getFullYear() + 1; y <= x1.getFullYear(); y++) {
+    const d = new Date(y, 0, 1); svg.append(sv("text", {x: X(d), y: H - 8, "text-anchor": "middle"}, "'" + String(y).slice(2)));
+  }
+  const pts = series.map(([d, v]) => `${X(d).toFixed(1)},${Y(v).toFixed(1)}`);
+  svg.append(sv("polygon", {points: `${L},${Y(0)} ${pts.join(" ")} ${X(x1)},${Y(0)}`, fill: "#2f5bd3", opacity: .08}));
+  svg.append(sv("polyline", {points: pts.join(" "), fill: "none", stroke: "#2f5bd3", "stroke-width": 2, "stroke-linejoin": "round"}));
+  const last = series.at(-1);
+  svg.append(sv("circle", {cx: X(last[0]), cy: Y(last[1]), r: 4, fill: "#2f5bd3"}));
+  document.getElementById("chartAsset").replaceChildren(svg);
+}
+
+function drawYear(years, yIn, yOut) {
+  const W = 520, H = 230, L = 44, R = 10, T = 12, B = 26;
+  const max = Math.ceil(Math.max(...years.map(y => Math.max(yIn[y] || 0, yOut[y] || 0))) / 1e6) * 1e6;
+  const bw = (W - L - R) / years.length, Y = v => T + (1 - v / max) * (H - T - B);
+  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": "연도별 입금과 지출"});
+  for (let v = 0; v <= max; v += max / 4) {
+    svg.append(sv("line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eceef1"}));
+    svg.append(sv("text", {x: L - 6, y: Y(v) + 4, "text-anchor": "end"}, (v / 1e4) + "만"));
+  }
+  years.forEach((y, i) => {
+    const cx = L + bw * i + bw / 2, w = Math.min(14, bw / 3);
+    const a = yIn[y] || 0, b = yOut[y] || 0;
+    const r1 = sv("rect", {x: cx - w - 1, y: Y(a), width: w, height: Y(0) - Y(a), fill: "#1f8a5b", rx: 2});
+    r1.append(sv("title", {}, `${y}년 입금 ${a.toLocaleString()}원`));
+    const r2 = sv("rect", {x: cx + 1, y: Y(b), width: w, height: Y(0) - Y(b), fill: "#c2410c", rx: 2});
+    r2.append(sv("title", {}, `${y}년 지출 ${b.toLocaleString()}원`));
+    svg.append(r1, r2, sv("text", {x: cx, y: H - 8, "text-anchor": "middle"}, "'" + String(y).slice(2)));
+  });
+  const lg = sv("g", {transform: `translate(${W - R - 110},${T + 2})`});
+  lg.append(sv("rect", {width: 9, height: 9, fill: "#1f8a5b", rx: 2}), sv("text", {x: 13, y: 9}, "입금"),
+            sv("rect", {x: 52, width: 9, height: 9, fill: "#c2410c", rx: 2}), sv("text", {x: 65, y: 9}, "지출"));
+  svg.append(lg);
+  document.getElementById("chartYear").replaceChildren(svg);
+}
+
+// 탭
+document.querySelectorAll("[role=tab]").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("[role=tab]").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== b.dataset.tab);
+}));
+const dlg = document.getElementById("dlg");
+dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+"""엑셀 장부(통장내역 시트)를 읽어 data.json 을 만든다.
+사용법:  python build_data.py "장부.xlsx 경로"
+"""
+import json, sys, shutil, tempfile, os, re, datetime
+import openpyxl
+
+MONTHLY = 10000
+START_YEAR = 2015          # 2015년 1월부터 회비 시작
+SKIP_YEARS = {2020}        # 2020년 회비는 반환(면제)
+
+src = sys.argv[1]
+tmp = os.path.join(tempfile.gettempdir(), "_dues_copy.xlsx")
+try:
+    shutil.copyfile(src, tmp)  # 엑셀/OneDrive가 파일을 잠가도 읽을 수 있게 복사본 사용
+except PermissionError:
+    import subprocess
+    subprocess.run(["powershell", "-NoProfile", "-Command",
+                    "Copy-Item -LiteralPath $env:SRC -Destination $env:DST -Force"],
+                   check=True, env={**os.environ, "SRC": src, "DST": tmp})
+wb = openpyxl.load_workbook(tmp, data_only=True)
+ws = wb["통장내역"]
+
+# 회원 명단: 요약표(O열) 이름
+members = []
+for r in ws.iter_rows(min_row=2, min_col=15, max_col=15, values_only=True):
+    n = r[0]
+    if n and n != "이자" and isinstance(n, str):
+        members.append(n.strip())
+
+tx = []
+for r in ws.iter_rows(min_row=2, max_col=8, values_only=True):
+    dt, year, kind, amt, bal, ch, name, memo = r
+    if not dt or amt is None:
+        continue
+    tx.append({
+        "d": str(dt).strip(),
+        "y": int(year),
+        "k": kind,
+        "a": int(amt),
+        "b": int(bal) if bal is not None else None,
+        "c": str(ch) if ch not in (None, 32) else "",
+        "n": (name or "").strip(),
+        "m": (memo or "").strip() if isinstance(memo, str) else "",
+    })
+
+out = {
+    "generated": datetime.date.today().isoformat(),
+    "lastTx": tx[-1]["d"] if tx else None,
+    "monthly": MONTHLY,
+    "startYear": START_YEAR,
+    "skipYears": sorted(SKIP_YEARS),
+    "members": members,
+    "tx": tx,
+}
+dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")
+with open(dst, "w", encoding="utf-8") as f:
+    json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+print(f"data.json 생성: 회원 {len(members)}명, 거래 {len(tx)}건, 마지막 거래 {out['lastTx']}")
