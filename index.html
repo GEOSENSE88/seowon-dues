@@ -382,7 +382,7 @@ function render(D) {
       rows.push(el("div", {class: "g-row"}, el("span", {class: "num"}, String(y)), el("div", {class: "g-cells"}, cells)));
     }
     return el("div", {class: "mgrid"},
-      el("div", {class: "g-head"}, el("span", {}, "연\월"), el("div", {class: "g-cells num"},
+      el("div", {class: "g-head"}, el("span", {}, "연/월"), el("div", {class: "g-cells num"},
         Array.from({length: 12}, (_, i) => el("b", {}, String(i + 1))))),
       rows,
       el("div", {class: "legend", style: "margin-top:8px"},
