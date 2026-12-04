@@ -50,6 +50,22 @@ for r in ws.iter_rows(min_row=2, max_col=8, values_only=True):
         "m": memo,
     })
 
+# manual.json: 엑셀에 아직 없는 앱 입금 내역과 세이프박스 실제 잔액
+safebox = None
+mp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "manual.json")
+if os.path.exists(mp):
+    with open(mp, encoding="utf-8") as f:
+        manual = json.load(f)
+    have = {(t["d"][:10], t["n"], t["a"]) for t in tx}
+    added = 0
+    for e in sorted(manual.get("extraTx", []), key=lambda e: e["d"]):
+        if (e["d"][:10], e["n"], e["a"]) in have:
+            continue
+        tx.append({**e, "y": int(e["d"][:4])})
+        added += 1
+    safebox = manual.get("safebox")
+    print(f"manual.json: 추가 거래 {added}건")
+
 out = {
     "generated": datetime.date.today().isoformat(),
     "lastTx": tx[-1]["d"] if tx else None,
@@ -57,6 +73,7 @@ out = {
     "startYear": START_YEAR,
     "skipYears": sorted(SKIP_YEARS),
     "members": members,
+    "safebox": safebox,
     "tx": tx,
 }
 dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")

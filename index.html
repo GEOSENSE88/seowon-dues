@@ -295,6 +295,13 @@ function render(D) {
     if (t.n === "세이프박스") safe -= t.a;
     assetSeries.push([parseD(t.d), t.b + safe]);
   }
+  // 앱에서 확인한 세이프박스 실제 잔액(이자 포함)이 있으면 그것을 쓴다
+  let safeNote = "세이프박스 " ;
+  if (D.safebox && D.safebox.balance != null) {
+    safe = D.safebox.balance;
+    safeNote = `세이프박스(${D.safebox.asof} 앱 기준) `;
+    assetSeries.push([assetSeries.at(-1)[0], bal + safe]);
+  }
   const income = tx.filter(t => t.k === "입금" && t.n !== "세이프박스").reduce((s, t) => s + t.a, 0);
   const spend = tx.filter(t => t.k === "출금" && t.n !== "세이프박스" && !/반환/.test(t.m)).reduce((s, t) => s - t.a, 0);
   const statuses = members.map(m => paid[m] - due);
@@ -304,7 +311,7 @@ function render(D) {
     `통장 마지막 거래 ${fmtD(D.lastTx)} 기준 · 회비 매달 ${won(monthly)}`;
 
   const kpis = [
-    ["모임 자산", won(bal + safe), `통장 ${won(bal)} + 세이프박스 ${won(safe)}`],
+    ["모임 자산", won(bal + safe), `통장 ${won(bal)} + ${safeNote}${won(safe)}`],
     ["밀린 회비 없음", `${okCount} / ${members.length}명`, `지난달분까지 다 낸 사람 · 1인 기준액 ${won(due)}`],
     ["2018.12 이후 들어온 돈", won(income), "회비·이자·캐시백 등"],
     ["2018.12 이후 쓴 돈", won(spend), "모임·경조사 등 (회비 반환 제외)"],
