@@ -101,6 +101,16 @@
   .x{border:0;background:#eef0f3;width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer}
   .dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;margin-bottom:14px}
   .dl dt{color:var(--sub)} .dl dd{margin:0;text-align:right;font-weight:600}
+  .m .unpaid{font-size:12.5px;font-weight:600;margin-top:6px}
+  .mgrid{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px}
+  .g-head,.g-row{display:grid;grid-template-columns:44px 1fr;gap:6px;align-items:center}
+  .g-head{font-size:12px;color:var(--sub);margin-bottom:4px}
+  .g-row{font-size:12px;color:var(--sub);margin:3px 0}
+  .g-cells{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
+  .g-cells b{font-weight:500;text-align:center;font-size:11px;color:var(--mute)}
+  .g-cells i{height:16px;border-radius:3px;background:#dfe2e7}
+  .g-cells i.g-ok{background:var(--ok)} .g-cells i.g-no{background:var(--bad)} .g-cells i.g-pre{background:var(--accent)}
+  .g-cells i.g-skip{background:repeating-linear-gradient(45deg,#eceef1 0 3px,#f7f8fa 3px 6px)} .g-cells i.g-fut{background:#eef0f3}
   footer{text-align:center;color:var(--mute);font-size:12.5px;margin-top:24px}
 
   @media (max-width:760px){
@@ -256,6 +266,20 @@ function render(D) {
     while (true) { if (!skip.has(y)) { if (n <= 12) return `${y}년 ${n}월분`; n -= 12; } y++; }
   };
 
+  // n번째 개월 → [연, 월]
+  const monthYM = n => {
+    let y = startYear;
+    while (true) { if (!skip.has(y)) { if (n <= 12) return [y, n]; n -= 12; } y++; }
+  };
+  const ymText = ([y, m]) => `${y}년 ${m}월`;
+  // 낸 돈은 오래된 달부터 채운다고 보고, 비어 있는 달(미납 기간)을 구한다
+  const unpaidRange = m => {
+    const pm = Math.floor(paid[m] / monthly);
+    if (pm >= dueMonths) return null;
+    const a = monthYM(pm + 1), b = monthYM(dueMonths);
+    return pm + 1 === dueMonths ? ymText(a) : `${ymText(a)} ~ ${ymText(b)}`;
+  };
+
   const paid = Object.fromEntries(members.map(m => [m, 0]));
   const byYear = Object.fromEntries(members.map(m => [m, {}]));
   for (const t of tx) if (t.n in paid) {
@@ -290,7 +314,7 @@ function render(D) {
 
   // 회원 카드
   document.getElementById("memberDesc").textContent =
-    `2015년 1월부터 ${now.getFullYear()}년 ${now.getMonth() + 1}월까지 1인당 ${won(due)}을 내야 합니다 (2020년 면제). 이름을 누르면 입금 기록이 나옵니다.`;
+    `2015년 1월부터 ${now.getFullYear()}년 ${now.getMonth() + 1}월까지 1인당 ${won(due)}을 내야 합니다 (2020년 면제). 낸 돈은 오래된 달부터 채운 것으로 계산합니다. 이름을 누르면 월별 납부 달력과 입금 기록이 나옵니다.`;
   document.getElementById("members").replaceChildren(...members.map(m => {
     const diff = paid[m] - due, mo = Math.round(Math.abs(diff) / monthly);
     let cls, txt;
@@ -306,7 +330,9 @@ function render(D) {
       el("div", {class: "bar"}, el("i", {style: `width:${pct}%;background:${color}`})),
       el("div", {class: "meta num"},
         el("span", {}, `${monthLabel(Math.floor(paid[m] / monthly))}까지`),
-        el("span", {}, diff < 0 ? `${won(-diff)} 미납` : won(paid[m]))));
+        el("span", {}, diff < 0 ? `${won(-diff)} 미납` : won(paid[m]))),
+      diff < 0 ? el("div", {class: "unpaid", style: `color:${mo === 1 ? "var(--sub)" : mo <= 6 ? "var(--warn)" : "var(--bad)"}`},
+        `미납: ${unpaidRange(m)}`) : null);
   }));
 
   function showMember(m) {
@@ -321,7 +347,9 @@ function render(D) {
         el("dt", {}, diff < 0 ? "미납" : diff > 0 ? "선납" : "상태"),
         el("dd", {style: `color:${diff < 0 ? "var(--bad)" : diff > 0 ? "var(--accent)" : "var(--ok)"}`},
           diff === 0 ? "완납" : won(Math.abs(diff))),
-        el("dt", {}, "납부한 기간"), el("dd", {}, `${monthLabel(Math.floor(paid[m] / monthly))}까지`)),
+        el("dt", {}, "납부한 기간"), el("dd", {}, `${monthLabel(Math.floor(paid[m] / monthly))}까지`),
+        diff < 0 ? [el("dt", {}, "미납 기간"), el("dd", {style: "color:var(--bad)"}, unpaidRange(m))] : null),
+      monthGrid(m),
       el("div", {class: "tbl-wrap"}, el("table", {},
         el("thead", {}, el("tr", {}, el("th", {}, "날짜"), el("th", {}, "금액"), el("th", {}, "비고"))),
         el("tbody", {}, rows.map(t => el("tr", {},
@@ -332,12 +360,42 @@ function render(D) {
     dlg.showModal();
   }
 
+  // 월별 납부 달력: 낸 달 / 안 낸 달 / 면제 / 아직 안 온 달
+  function monthGrid(m) {
+    const pm = Math.floor(paid[m] / monthly);
+    const lastY = Math.max(now.getFullYear(), monthYM(Math.max(pm, 1))[0]);
+    const rows = [];
+    let idx = 0;
+    for (let y = startYear; y <= lastY; y++) {
+      const cells = [];
+      for (let mo = 1; mo <= 12; mo++) {
+        let cls, tip;
+        if (skip.has(y)) { cls = "g-skip"; tip = "면제"; }
+        else {
+          idx++;
+          if (idx <= pm) { cls = idx > dueMonths ? "g-pre" : "g-ok"; tip = idx > dueMonths ? "미리 냄" : "냄"; }
+          else if (idx <= dueMonths) { cls = "g-no"; tip = "미납"; }
+          else { cls = "g-fut"; tip = "아직 안 됨"; }
+        }
+        cells.push(el("i", {class: cls, title: `${y}년 ${mo}월: ${tip}`}));
+      }
+      rows.push(el("div", {class: "g-row"}, el("span", {class: "num"}, String(y)), el("div", {class: "g-cells"}, cells)));
+    }
+    return el("div", {class: "mgrid"},
+      el("div", {class: "g-head"}, el("span", {}, "연\월"), el("div", {class: "g-cells num"},
+        Array.from({length: 12}, (_, i) => el("b", {}, String(i + 1))))),
+      rows,
+      el("div", {class: "legend", style: "margin-top:8px"},
+        el("span", {style: "--c:var(--ok)"}, "냄"), el("span", {style: "--c:var(--bad)"}, "미납"),
+        el("span", {style: "--c:var(--accent)"}, "미리 냄"), el("span", {style: "--c:#dfe2e7"}, "면제·아직")));
+  }
+
   // 연도별 표
   const years = []; for (let y = 2018; y <= lastYear; y++) years.push(y);
   const yt = document.getElementById("yearTbl");
   const totals = {};
   yt.replaceChildren(
-    el("thead", {}, el("tr", {}, el("th", {}, "이름"), years.map(y => el("th", {}, y === 2018 ? "~2018" : String(y))), el("th", {}, "합계"))),
+    el("thead", {}, el("tr", {}, el("th", {}, "이름"), years.map(y => el("th", {}, y === 2018 ? "~2018" : String(y))), el("th", {}, "합계"), el("th", {style: "text-align:left"}, "미납 기간"))),
     el("tbody", {}, members.map(m => el("tr", {},
       el("td", {}, m),
       years.map(y => {
@@ -348,9 +406,10 @@ function render(D) {
         const cls = skip.has(y) ? "skip" : v === 0 ? "zero" : v < need ? "part" : v > need ? "over" : "full";
         return el("td", {class: "num " + cls}, v ? man(v) : (skip.has(y) ? "면제" : "0"));
       }),
-      el("td", {class: "num"}, won(paid[m]))))),
+      el("td", {class: "num"}, won(paid[m])),
+      el("td", {class: "num", style: `text-align:left;color:${unpaidRange(m) ? "var(--bad)" : "var(--ok)"}`}, unpaidRange(m) || "없음")))),
     el("tfoot", {}, el("tr", {}, el("td", {}, "합계"), years.map(y => el("td", {class: "num"}, man(totals[y] || 0))),
-      el("td", {class: "num"}, won(members.reduce((s, m) => s + paid[m], 0))))));
+      el("td", {class: "num"}, won(members.reduce((s, m) => s + paid[m], 0))), el("td", {}))));
 
   // 지출: 모임은 같은 달끼리 묶기
   const outs = tx.filter(t => t.k === "출금" && t.n !== "세이프박스");
