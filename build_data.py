@@ -9,6 +9,8 @@ START_YEAR = 2015          # 2015년 1월부터 회비 시작
 SKIP_YEARS = {2020}        # 2020년 회비는 반환(면제)
 # 통장에 다른 이름으로 찍힌 회비 입금 → 회원 이름으로 합산 (원래 이름은 메모에 남김)
 ALIASES = {"오현민(김굽는청년)": "오현민"}
+# 개명한 회원: 통장에 찍힌 옛 이름·새 이름 입금을 요약표 이름(O열)으로 합산
+RENAMED = {"박가영": "박서윤(박가영)", "박서윤": "박서윤(박가영)"}
 
 src = sys.argv[1]
 tmp = os.path.join(tempfile.gettempdir(), "_dues_copy.xlsx")
@@ -39,6 +41,8 @@ for r in ws.iter_rows(min_row=2, max_col=8, values_only=True):
     if kind == "입금" and name in ALIASES:
         memo = (memo + " " if memo else "") + f"(통장 표기: {name})"
         name = ALIASES[name]
+    elif kind == "입금" and name in RENAMED:
+        name = RENAMED[name]
     tx.append({
         "d": str(dt).strip(),
         "y": int(year),
